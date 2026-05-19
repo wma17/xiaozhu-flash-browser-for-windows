@@ -339,6 +339,7 @@
       -webkit-app-region: drag;
       flex-shrink: 0;
     }
+    body.platform-win32 #topbar { padding-left: 10px; }
     #topbar > * { -webkit-app-region: no-drag; }
     .nav-btn {
       width: 26px; height: 26px; line-height: 24px; text-align: center;
@@ -370,6 +371,20 @@
     }
     #profile-chip:hover { background: var(--soft-wheat); color: var(--dark-brown); }
     #profile-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--main-orange); }
+
+    #window-controls {
+      display: none; align-items: stretch; align-self: stretch; margin: 0 -10px 0 2px;
+      -webkit-app-region: no-drag;
+    }
+    body.platform-win32 #window-controls { display: flex; }
+    .window-control {
+      width: 44px; height: 36px; border: 0; border-radius: 0;
+      display: grid; place-items: center; background: transparent; color: var(--warm-brown);
+      font: 14px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: default;
+    }
+    .window-control:hover { background: var(--soft-wheat); color: var(--dark-brown); }
+    .window-control.close:hover { background: #C43C32; color: #fff; }
 
     /* ========== Layout ========== */
     #layout { flex: 1; display: flex; min-height: 0; }
@@ -1469,6 +1484,11 @@
     <div id="profile-chip" data-i18n-title="topbar.profile_tip"><span class="dot"></span><span id="profile-chip-name">Main</span></div>
     <div class="nav-btn" id="bookmark-star" data-i18n-title="topbar.bookmark">♡</div>
     <div class="nav-btn" id="more-btn" data-i18n-title="topbar.more">⋯</div>
+    <div id="window-controls">
+      <button class="window-control" id="win-minimize" type="button" aria-label="Minimize">−</button>
+      <button class="window-control" id="win-maximize" type="button" aria-label="Maximize">□</button>
+      <button class="window-control close" id="win-close" type="button" aria-label="Close">×</button>
+    </div>
   </div>
 
   <div id="layout">

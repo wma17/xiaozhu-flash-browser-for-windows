@@ -1213,6 +1213,9 @@ $forward.addEventListener('click', () => {
 $reload.addEventListener('click', () => { const t = activeTab(); if (t && t.ready) { try { t.webview.reload(); } catch (e) {} } });
 $('go-home').addEventListener('click', () => setRoute('home'));
 $('new-tab-btn').addEventListener('click', () => createTab(homeUrl));
+if ($('win-minimize')) $('win-minimize').addEventListener('click', () => ipcRenderer.invoke('window:minimize-current'));
+if ($('win-maximize')) $('win-maximize').addEventListener('click', () => ipcRenderer.invoke('window:toggle-maximize-current'));
+if ($('win-close')) $('win-close').addEventListener('click', () => ipcRenderer.invoke('window:close-current'));
 
 $topUrl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
@@ -3023,6 +3026,10 @@ ipcRenderer.on('action', (_e, action, arg) => {
 
 // ---------- boot ----------
 (async () => {
+  try {
+    const platform = await ipcRenderer.invoke('app:platform');
+    if (platform) document.body.classList.add('platform-' + platform);
+  } catch (e) {}
   await loadStores();
   applyLanguage();
   refreshProfileChip();

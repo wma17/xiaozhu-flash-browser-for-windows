@@ -18,6 +18,7 @@ $ElectronExtract = Join-Path $BuildDir "electron-v$ElectronVersion-win32-x64"
 $OutDir = Join-Path $DistDir "XiaozhuFlashBrowser-Windows-v$AppVersion"
 $TargetApp = Join-Path $OutDir "resources\app"
 $PluginDir = Join-Path $TargetApp "plugins"
+$IconPath = Join-Path $AppDir "assets\app\xiaozhu.ico"
 
 function Assert-UnderRoot($Path, $ExpectedParent) {
   $resolvedParent = [System.IO.Path]::GetFullPath($ExpectedParent)
@@ -56,13 +57,29 @@ if (Test-Path -LiteralPath $ElectronExe) {
   Move-Item -LiteralPath $ElectronExe -Destination $AppExe -Force
 }
 
+$Rcedit = Get-Command rcedit.exe -ErrorAction SilentlyContinue
+if (-not $Rcedit) {
+  $LocalRcedit = Join-Path $Root "tools\rcedit.exe"
+  if (Test-Path -LiteralPath $LocalRcedit) { $Rcedit = @{ Source = $LocalRcedit } }
+}
+if ($Rcedit -and (Test-Path -LiteralPath $IconPath)) {
+  & $Rcedit.Source $AppExe --set-icon $IconPath
+  if ($LASTEXITCODE -ne 0) { Write-Warning "rcedit could not set the Windows EXE icon." }
+} elseif (Test-Path -LiteralPath $IconPath) {
+  Write-Warning "Runtime window icon is included, but the EXE file icon stays Electron unless rcedit.exe is available."
+}
+
 New-Item -ItemType Directory -Force -Path $TargetApp | Out-Null
 Copy-Item -Path (Join-Path $AppDir "*") -Destination $TargetApp -Recurse -Force
 New-Item -ItemType Directory -Force -Path $PluginDir | Out-Null
 
 $DefaultFlashName = "pepflashplayer64_24_0_0_186.dll"
 if (-not $FlashDll) {
-  $Candidates = @(
+  $Candidates = @()
+  $Candidates += Get-ChildItem -LiteralPath (Join-Path $Root "app\plugins") -Filter "pepflashplayer*.dll" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+  $Candidates += Get-ChildItem -LiteralPath (Join-Path $Root "vendor") -Filter "pepflashplayer*.dll" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+  $Candidates += Get-ChildItem -LiteralPath $Root -Filter "pepflashplayer*.dll" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+  $Candidates += @(
     (Join-Path $Root "app\plugins\$DefaultFlashName"),
     (Join-Path $Root "vendor\$DefaultFlashName"),
     (Join-Path $Root $DefaultFlashName)
@@ -76,9 +93,10 @@ if (-not $FlashDll) {
 }
 
 if ($FlashDll) {
-  Copy-Item -LiteralPath $FlashDll -Destination (Join-Path $PluginDir $DefaultFlashName) -Force
+  $FlashName = Split-Path -Leaf $FlashDll
+  Copy-Item -LiteralPath $FlashDll -Destination (Join-Path $PluginDir $FlashName) -Force
 } else {
-  Write-Warning "No Windows Pepper Flash DLL was supplied. Copy $DefaultFlashName into app\plugins or pass -FlashDll before using Flash games."
+  Write-Warning "No Windows Pepper Flash DLL was supplied. Copy a pepflashplayer*.dll into app\plugins or pass -FlashDll before using Flash games."
 }
 
 if (-not $NoSpeedShim) {

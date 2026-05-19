@@ -154,6 +154,25 @@ function existingPath(...parts) {
   const target = path.join(...parts);
   return fs.existsSync(target) ? target : null;
 }
+function findWindowsFlashPlugin() {
+  const exact = existingPath(pluginsDir, 'pepflashplayer64_24_0_0_186.dll');
+  if (exact) return exact;
+  try {
+    const names = fs.readdirSync(pluginsDir)
+      .filter(name => /^pepflashplayer.*\.dll$/i.test(name))
+      .filter(name => !/^PepperFlashPlayerSpeed\.dll$/i.test(name))
+      .sort();
+    if (names[0]) return path.join(pluginsDir, names[0]);
+  } catch (e) {}
+  return null;
+}
+function flashVersionFromPluginPath(pluginPath, fallback) {
+  if (process.env.XZFLASH_PLUGIN_VERSION) return process.env.XZFLASH_PLUGIN_VERSION;
+  const name = path.basename(pluginPath || '');
+  const match = name.match(/pepflashplayer(?:64)?_(\d+)_(\d+)_(\d+)_(\d+)\.dll$/i);
+  if (match) return match.slice(1).join('.');
+  return fallback;
+}
 function configureFlashPlugin() {
   let pluginName, pluginVersion, shimName, realPluginName;
   switch (process.platform) {
@@ -174,9 +193,17 @@ function configureFlashPlugin() {
       return;
   }
 
-  let pluginPath = existingPath(pluginsDir, pluginName);
+  let pluginPath = process.platform === 'win32'
+    ? findWindowsFlashPlugin()
+    : existingPath(pluginsDir, pluginName);
   const shimPath = existingPath(pluginsDir, shimName);
-  const realPluginPath = existingPath(pluginsDir, realPluginName);
+  const realPluginPath = process.platform === 'win32'
+    ? pluginPath
+    : existingPath(pluginsDir, realPluginName);
+  if (process.platform === 'win32') {
+    realPluginName = realPluginPath ? path.basename(realPluginPath) : 'pepflashplayer*.dll';
+    pluginVersion = flashVersionFromPluginPath(realPluginPath, pluginVersion);
+  }
   if (process.platform === 'win32' && realPluginPath) {
     process.env.XZFLASH_REAL_PLUGIN = realPluginPath;
   }
@@ -368,6 +395,23 @@ ipcMain.handle('window:tile-grid', () => {
   });
   return { tiled: total };
 });
+ipcMain.handle('window:minimize-current', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win && !win.isDestroyed()) win.minimize();
+  return true;
+});
+ipcMain.handle('window:toggle-maximize-current', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win || win.isDestroyed()) return false;
+  if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+  return win.isMaximized();
+});
+ipcMain.handle('window:close-current', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win && !win.isDestroyed()) win.close();
+  return true;
+});
 ipcMain.handle('audio:set-global-muted', (_e, muted) => {
   const value = !!muted;
   broadcast('audio:global-muted', value);
@@ -543,12 +587,15 @@ function createBrowserWindowWithUrl(initialUrl, profileId, options = {}) {
   const wa = screen.getPrimaryDisplay().workArea;
   const bounds = options.bounds || { x: wa.x, y: wa.y, width: wa.width, height: wa.height };
   const title = app.getName() || '小竹Flash浏览器';
+  const appIcon = path.join(__dirname, 'assets', 'app', 'xiaozhu.ico');
   const win = new BrowserWindow({
     x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height,
     autoHideMenuBar: true,
     resizable,
     fullscreenable: resizable,
+    frame: process.platform === 'win32' ? false : true,
     title,
+    icon: fs.existsSync(appIcon) ? appIcon : undefined,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 12, y: 11 },
     backgroundColor: '#F7E8D1',

@@ -12,3 +12,4 @@ app/plugins/PepperFlashPlayerSpeed.plugin/
 app/plugins/*.dll
 app/plugins/*.pdb
 app/plugins/*.lib
+vendor/*.dll
